@@ -20,7 +20,9 @@ existing="$(meta_get "$contest" --arg a "$alias_" \
 [ -z "$existing" ] || die "alias '$alias_' already exists in $contest"
 
 info "fetching problem metadata: $problem_url"
-p_full="$("$ROOT/.venv/bin/python" "$SCRIPT_DIR/atcoder-metadata.py" problem "$problem_url")"
+if ! p_full="$("$ROOT/.venv/bin/python" "$SCRIPT_DIR/atcoder-metadata.py" problem "$problem_url")"; then
+    die "fetch problem metadata failed: ${p_full:-no output}"
+fi
 [ "$(echo "$p_full" | jq -r '.status')" = "ok" ] \
     || die "fetch problem metadata failed: $p_full"
 

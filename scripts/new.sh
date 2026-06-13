@@ -16,7 +16,9 @@ pkg_dir="$CONTESTS_DIR/$contest_id"
 [ -d "$pkg_dir" ] && die "contest dir already exists: $pkg_dir"
 
 info "fetching contest metadata: $contest_url"
-contest_json="$("$ROOT/.venv/bin/python" "$SCRIPT_DIR/atcoder-metadata.py" contest "$contest_url")"
+if ! contest_json="$("$ROOT/.venv/bin/python" "$SCRIPT_DIR/atcoder-metadata.py" contest "$contest_url")"; then
+    die "fetch contest metadata failed: ${contest_json:-no output}"
+fi
 status="$(echo "$contest_json" | jq -r '.status')"
 [ "$status" = "ok" ] || die "fetch contest metadata failed: $contest_json"
 
