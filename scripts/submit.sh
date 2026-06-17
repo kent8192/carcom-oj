@@ -56,19 +56,28 @@ lang_id="$lang_default"
 lang_name="$(cfg_get "${site}.language_name")"
 
 info "submitting $url  (language=$lang_id)"
+browser_handoff=0
 if [ "$site" = "atcoder" ]; then
+    set +e
     "$ROOT/.venv/bin/python" "$SCRIPT_DIR/atcoder-submit.py" \
         "$url" \
         --file "$bundled" \
         --language "$lang_id" \
         --language-name "$lang_name" \
         "${submit_extra[@]}"
+    submit_rc="$?"
+    set -e
+    if [ "$submit_rc" -eq 2 ]; then
+        browser_handoff=1
+    elif [ "$submit_rc" -ne 0 ]; then
+        exit "$submit_rc"
+    fi
 else
     oj submit "$url" "$bundled" --language "$lang_id" "${submit_extra[@]}"
 fi
 
 # Open submissions page on AtCoder (substitute for `cargo compete watch submissions`).
-if [ "$site" = "atcoder" ] && [ "$no_open" -eq 0 ]; then
+if [ "$site" = "atcoder" ] && [ "$no_open" -eq 0 ] && [ "$browser_handoff" -eq 0 ]; then
     contest_part="$(echo "$url" | sed -E 's|(.*/contests/[^/]+).*|\1|')"
     info "opening $contest_part/submissions/me"
     open "$contest_part/submissions/me" 2>/dev/null || true
