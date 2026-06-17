@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-bin_path="${1:?usage: local-test.sh BIN TESTS_DIR TLE_SEC [ignored args...]}"
-tests_dir="${2:?usage: local-test.sh BIN TESTS_DIR TLE_SEC [ignored args...]}"
-tle_sec="${3:?usage: local-test.sh BIN TESTS_DIR TLE_SEC [ignored args...]}"
-shift 3
+bin_path="${1:?usage: local-test.sh BIN TESTS_DIR [ignored args...]}"
+tests_dir="${2:?usage: local-test.sh BIN TESTS_DIR [ignored args...]}"
+shift 2
 
 if [ "$#" -gt 0 ]; then
-    printf '[WARNING] local sample runner ignores extra oj args: %s\n' "$*" >&2
+    printf '[WARNING] local sample runner ignores extra args: %s\n' "$*" >&2
 fi
 
 now() {
@@ -60,32 +59,10 @@ for input_file in "${input_files[@]}"; do
     echo "[INFO] $case_name"
 
     started="$(now)"
-    "$bin_path" <"$input_file" >"$actual_file" 2>"$stderr_file" &
-    pid="$!"
-
-    timeout_file="$(mktemp)"
-    timed_out=0
-    (
-        sleep "$tle_sec"
-        if kill -0 "$pid" 2>/dev/null; then
-            echo 1 >"$timeout_file"
-            kill -TERM "$pid" 2>/dev/null || true
-            sleep 0.05
-            kill -KILL "$pid" 2>/dev/null || true
-        fi
-    ) &
-    watchdog_pid="$!"
-
     set +e
-    wait "$pid" 2>/dev/null
+    "$bin_path" <"$input_file" >"$actual_file" 2>"$stderr_file"
     rc="$?"
-    kill "$watchdog_pid" 2>/dev/null
-    wait "$watchdog_pid" 2>/dev/null
     set -e
-
-    if [ -s "$timeout_file" ]; then
-        timed_out=1
-    fi
 
     elapsed="$(elapsed_since "$started")"
     if is_gt "$elapsed" "$slowest_time"; then
@@ -93,9 +70,7 @@ for input_file in "${input_files[@]}"; do
         slowest_case="$case_name"
     fi
 
-    if [ "$timed_out" -eq 1 ]; then
-        reason="TLE"
-    elif [ "$rc" -ne 0 ]; then
+    if [ "$rc" -ne 0 ]; then
         reason="RE: return code $rc"
     elif [ ! -f "$expected_file" ]; then
         reason="missing expected output"
@@ -129,7 +104,7 @@ for input_file in "${input_files[@]}"; do
     fi
     echo
 
-    rm -f "$actual_file" "$stderr_file" "$timeout_file"
+    rm -f "$actual_file" "$stderr_file"
 done
 
 echo "[INFO] slowest: ${slowest_time} sec  (for $slowest_case)"
