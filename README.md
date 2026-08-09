@@ -7,7 +7,7 @@ This repository recreates the main `cargo-compete` workflow with
 [`online-judge-api-client`](https://github.com/online-judge-tools/api-client)
 (`oj-api`), Just, and small shell/Python scripts.
 
-- Supported sites: AtCoder / Codeforces / yukicoder
+- Supported sites: AtCoder / AtCoder Problems virtual contests / Codeforces / yukicoder
 - Language: Rust, targeting AtCoder's Rust 1.89.0 / edition 2024 environment
 - Submission flow: bundle local `cp-lib` into a single file, then submit with `oj submit`
 
@@ -75,6 +75,15 @@ just ls abc001
 just test abc001 1
 ```
 
+AtCoder Problems virtual contests use their UUID as the local contest name and
+zero-based problem aliases.
+
+```sh
+just new 'https://kenkoooo.com/atcoder/#/contest/show/<UUID>'
+just ls <UUID>
+just test <UUID> 0
+```
+
 Right after `just new`, `1.rs` is only a TODO skeleton, so `just test abc001 1` will fail. For ABC001 1, solve `contests/abc001/src/bin/1.rs` and run the test again.
 
 ```rust
@@ -118,7 +127,7 @@ All commands use `just <recipe>`. Run `just` to list available recipes.
 | `just setup` | Create `.venv` and sync Python dependencies |
 | `just login SITE` | Log in (`atcoder` / `codeforces` / `yukicoder`) |
 | `just login-cookie` | Import an AtCoder `REVEL_SESSION` copied from a browser |
-| `just new CONTEST_URL` | Generate a contest package and download all sample cases |
+| `just new CONTEST_URL` | Generate an AtCoder or AtCoder Problems contest package and download all sample cases |
 | `just add CONTEST PROBLEM_URL` | Add one problem to an existing contest |
 | `just dl CONTEST ALIAS` | Re-download samples |
 | `just test CONTEST ALIAS [...]` | Run `cargo build`, then repo-local sample tests |
@@ -189,3 +198,4 @@ Add `pub mod foo;` to `cp-lib/src/lib.rs`, then use it from problems with `use c
 - Real-time submission watching, equivalent to `cargo compete watch submissions`, is not implemented. For AtCoder, the submissions page is opened after submission.
 - System test download, `oj download --system`, does not have a dedicated recipe. Run `oj download --system` manually if needed.
 - Rated participation registration on AtCoder is not implemented. Press the participation button in your browser beforehand.
+- AtCoder Problems does not expose problem limits in its virtual-contest response, so generated metadata uses 2 seconds and 1024 MiB for display.

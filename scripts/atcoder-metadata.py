@@ -10,6 +10,9 @@ import bs4
 import requests
 
 
+ATCODER_PROBLEMS_ORIGIN = "https://kenkoooo.com/atcoder"
+
+
 def parse_time_limit(value: str) -> int:
     match = re.fullmatch(r"([0-9.]+)\s*(msec|sec)", value.strip())
     if not match:
@@ -113,6 +116,58 @@ def contest_from_tasks_page(session: requests.Session, url: str) -> dict[str, ob
     return {"contest": contest_id, "site": "atcoder", "url": contest_url, "problems": problems}
 
 
+def virtual_contest_from_url(session: requests.Session, url: str) -> dict[str, object]:
+    parsed = urlparse(url)
+    match = re.fullmatch(r"/?contest/show/([^/?#]+)", parsed.fragment)
+    if parsed.hostname != "kenkoooo.com" or match is None:
+        raise ValueError(f"unsupported AtCoder Problems contest URL: {url}")
+
+    contest_id = match.group(1)
+    contest_response = session.get(
+        f"{ATCODER_PROBLEMS_ORIGIN}/internal-api/contest/get/{contest_id}",
+        timeout=20,
+    )
+    contest_response.raise_for_status()
+    contest = contest_response.json()
+
+    catalog_response = session.get(
+        f"{ATCODER_PROBLEMS_ORIGIN}/resources/problems.json", timeout=20
+    )
+    catalog_response.raise_for_status()
+    catalog = {problem["id"]: problem for problem in catalog_response.json()}
+
+    problems: list[dict[str, object]] = []
+    for alias, item in enumerate(sorted(contest["problems"], key=lambda problem: problem["order"])):
+        problem_id = item["id"]
+        if problem_id not in catalog:
+            raise ValueError(f"problem not found in AtCoder Problems catalog: {problem_id}")
+        problem_url = (
+            f"https://atcoder.jp/contests/{catalog[problem_id]['contest_id']}"
+            f"/tasks/{problem_id}"
+        )
+        problems.append(
+            {
+                "alias": str(alias),
+                "alphabet": catalog[problem_id]["problem_index"],
+                "name": catalog[problem_id]["name"],
+                "url": problem_url,
+                "timeLimit": 2000,
+                "memoryLimit": 1024,
+            }
+        )
+
+    if not problems:
+        raise ValueError(f"virtual contest has no problems: {url}")
+
+    return {
+        "contest": contest_id,
+        "package": f"contest{contest_id}",
+        "site": "atcoder",
+        "url": url,
+        "problems": problems,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Fetch AtCoder contest/problem metadata without online-judge-tools parsers.")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -125,7 +180,10 @@ def main() -> int:
     session = requests.Session()
     try:
         if args.command == "contest":
-            payload = contest_from_tasks_page(session, args.url)
+            if urlparse(args.url).hostname == "kenkoooo.com":
+                payload = virtual_contest_from_url(session, args.url)
+            else:
+                payload = contest_from_tasks_page(session, args.url)
         else:
             payload = {"status": "ok", "result": problem_from_page(session, args.url)}
     except Exception as exc:
