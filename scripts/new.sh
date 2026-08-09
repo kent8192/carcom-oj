@@ -8,19 +8,21 @@ require_local_python_env oj oj-api
 require_cmd oj oj-api jq yq
 ensure_oj_runtime
 
-site="$(detect_site "$contest_url")"
-contest_id="$(contest_id_from_url "$contest_url")"
-[ -n "$contest_id" ] || die "could not derive contest id from URL: $contest_url"
-
-pkg_dir="$CONTESTS_DIR/$contest_id"
-[ -d "$pkg_dir" ] && die "contest dir already exists: $pkg_dir"
-
 info "fetching contest metadata: $contest_url"
 if ! contest_json="$("$ROOT/.venv/bin/python" "$SCRIPT_DIR/atcoder-metadata.py" contest "$contest_url")"; then
     die "fetch contest metadata failed: ${contest_json:-no output}"
 fi
 status="$(echo "$contest_json" | jq -r '.status')"
 [ "$status" = "ok" ] || die "fetch contest metadata failed: $contest_json"
+
+site="$(echo "$contest_json" | jq -r '.result.site')"
+contest_id="$(echo "$contest_json" | jq -r '.result.contest')"
+package_name="$(echo "$contest_json" | jq -r '.result.package // .result.contest')"
+[ -n "$contest_id" ] && [ "$contest_id" != "null" ] \
+    || die "contest metadata has no contest id: $contest_json"
+
+pkg_dir="$CONTESTS_DIR/$contest_id"
+[ -d "$pkg_dir" ] && die "contest dir already exists: $pkg_dir"
 
 problem_count="$(echo "$contest_json" | jq '.result.problems | length')"
 [ "$problem_count" -gt 0 ] || die "contest has no problems"
@@ -30,7 +32,7 @@ info "creating package: $pkg_dir ($problem_count problems)"
 mkdir -p "$pkg_dir/src/bin" "$pkg_dir/tests"
 
 # Render Cargo.toml from template (replace __CONTEST__).
-sed -e "s/__CONTEST__/$contest_id/g" \
+sed -e "s/__CONTEST__/$package_name/g" \
     "$TEMPLATES_DIR/contest-Cargo.toml.tmpl" \
     > "$pkg_dir/Cargo.toml"
 
